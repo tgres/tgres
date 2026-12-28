@@ -9,6 +9,7 @@ import (
 
 	"github.com/tgres/tgres/rrd"
 	"github.com/tgres/tgres/serde"
+	"github.com/tgres/tgres/series"
 )
 
 // TODO: These are happy path tests, need more edge-case testing
@@ -176,10 +177,34 @@ func Test_dsl_isNonNull(t *testing.T) {
 	td := setupTestData()
 	sm, err := ParseDsl(nil, "isNonNull(group(constantLine(10), constantLine(20), constantLine(30)))", td.from, td.to, 100)
 	if err != nil {
-		t.Error(err)
+		t.Fatal(err)
 	}
-	if ok, unexpected := checkEveryValueIs(sm, 3); !ok {
+	if len(sm) != 3 {
+		t.Fatalf("got %d series, want 3", len(sm))
+	}
+	if ok, unexpected := checkEveryValueIs(sm, 1); !ok {
 		t.Errorf("Unexpected value: %v", unexpected)
+	}
+}
+
+func TestIsNonNullMissingSamples(t *testing.T) {
+	sm, err := dslIsNonNull(map[string]interface{}{
+		"_legend_": "isNonNull(values)",
+		"seriesList": SeriesMap{
+			"values": series.NewSliceSeries([]float64{math.NaN(), 0, -1}, time.Time{}, time.Second),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := sm["values"]
+	if s == nil || s.Alias() != "isNonNull(values)" {
+		t.Fatalf("expected values series with isNonNull alias, got %v", sm)
+	}
+	for i, want := range []float64{0, 1, 1} {
+		if !s.Next() || s.CurrentValue() != want {
+			t.Errorf("sample %d: expected %v", i, want)
+		}
 	}
 }
 

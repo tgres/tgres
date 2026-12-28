@@ -1085,23 +1085,23 @@ func dslAsPercent(args map[string]interface{}) (SeriesMap, error) {
 // isNonNull
 
 type seriesIsNonNull struct {
-	*aliasSeriesSlice
+	AliasSeries
 }
 
-func (sl *seriesIsNonNull) CurrentValue() float64 {
-	count := 0
-	for _, series := range sl.SeriesSlice {
-		if !math.IsNaN(series.CurrentValue()) {
-			count++
-		}
+func (s *seriesIsNonNull) CurrentValue() float64 {
+	if math.IsNaN(s.AliasSeries.CurrentValue()) {
+		return 0
 	}
-	return float64(count)
+	return 1
 }
 
 func dslIsNonNull(args map[string]interface{}) (SeriesMap, error) {
-	series := args["seriesList"].(SeriesMap).toAliasSeriesSlice()
-	name := args["_legend_"].(string)
-	return SeriesMap{name: &seriesIsNonNull{series}}, nil
+	series := args["seriesList"].(SeriesMap)
+	for name, s := range series {
+		s.Alias(fmt.Sprintf("isNonNull(%s)", name))
+		series[name] = &seriesIsNonNull{s}
+	}
+	return series, nil
 }
 
 // absolute()
